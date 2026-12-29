@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Deployment descriptor: app-wide settings that Tomcat reads at startup -->
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <!-- Name of the application, shown in server tools -->
+    <display-name>roombooking</display-name>
+
+    <!-- Read form data and write responses as UTF-8, so Greek text is not garbled -->
+    <request-character-encoding>UTF-8</request-character-encoding>
+    <response-character-encoding>UTF-8</response-character-encoding>
+
+    <!-- Login sessions -->
+    <session-config>
+        <!-- Minutes of inactivity before the session expires -->
+        <session-timeout>30</session-timeout>
+        <cookie-config>
+            <!-- JavaScript cannot read the session cookie (protects against XSS) -->
+            <http-only>true</http-only>
+            <!-- Cookie is not sent with POSTs coming from other sites (protects against CSRF) -->
+            <attribute>
+                <attribute-name>SameSite</attribute-name>
+                <attribute-value>Lax</attribute-value>
+            </attribute>
+        </cookie-config>
+        <!-- Keep the session ID only in the cookie, never in the URL -->
+        <tracking-mode>COOKIE</tracking-mode>
+    </session-config>
+
+    <!-- Declared here and not with @WebFilter, because the mapping order is the chain order -->
+    <filter>
+        <filter-name>authentication</filter-name>
+        <filter-class>gr.uniwa.ice.room_booking.filter.AuthenticationFilter</filter-class>
+    </filter>
+    <filter>
+        <filter-name>csrf</filter-name>
+        <filter-class>gr.uniwa.ice.room_booking.filter.CsrfFilter</filter-class>
+    </filter>
+    <filter>
+        <filter-name>admin</filter-name>
+        <filter-class>gr.uniwa.ice.room_booking.filter.AdminFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>authentication</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>csrf</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>admin</filter-name>
+        <url-pattern>/admin/*</url-pattern>
+    </filter-mapping>
+
+    <error-page>
+        <error-code>403</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>404</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+
+    <!-- Settings for all JSP pages -->
+    <jsp-config>
+        <jsp-property-group>
+            <url-pattern>*.jsp</url-pattern>
+            <url-pattern>*.jspf</url-pattern>
+            <page-encoding>UTF-8</page-encoding>
+            <scripting-invalid>true</scripting-invalid>
+        </jsp-property-group>
+    </jsp-config>
+
+    <!-- Page served for the root URL of the application -->
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+    </welcome-file-list>
+</web-app>

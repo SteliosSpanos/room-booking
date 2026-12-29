@@ -1,0 +1,34 @@
+<nav>
+    <a href="<c:url value='/'/>">Room Booking</a>
+    <c:choose>
+        <c:when test="${not empty sessionScope.user}">
+            <a href="<c:url value='/rooms'/>">Rooms</a>
+            <a href="<c:url value='/bookings/new'/>">New booking</a>
+            <a href="<c:url value='/rooms/search'/>">Find free room</a>
+            <a href="<c:url value='/rooms/calendar'/>">Week calendar</a>
+            <a href="<c:url value='/bookings'/>">My bookings</a>
+            <c:if test="${sessionScope.user.admin}">
+                <a href="<c:url value='/admin/rooms'/>">Manage rooms</a>
+                <a href="<c:url value='/admin/bookings'/>">All bookings</a>
+            </c:if>
+            <span class="who"><c:out value="${sessionScope.user.username}"/></span>
+            <a href="<c:url value='/password'/>">Change password</a>
+            <form method="post" action="<c:url value='/logout'/>">
+                <input type="hidden" name="csrf" value="${csrfToken}">
+                <button type="submit">Logout</button>
+            </form>
+        </c:when>
+        <c:otherwise>
+            <a class="who" href="<c:url value='/login'/>">Login</a>
+            <a href="<c:url value='/register'/>">Register</a>
+        </c:otherwise>
+    </c:choose>
+</nav>
+<c:if test="${not empty sessionScope.flash}">
+    <p class="success"><c:out value="${sessionScope.flash}"/></p>
+    <c:remove var="flash" scope="session"/>
+</c:if>
+<c:if test="${not empty sessionScope.flashError}">
+    <p class="error"><c:out value="${sessionScope.flashError}"/></p>
+    <c:remove var="flashError" scope="session"/>
+</c:if>

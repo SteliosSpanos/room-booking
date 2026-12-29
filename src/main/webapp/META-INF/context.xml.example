@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Context>
+    <!-- Database connection pool, found in Java as java:comp/env/jdbc/roombooking -->
+    <Resource name="jdbc/roombooking"
+              auth="Container"
+              type="javax.sql.DataSource"
+              driverClassName="com.mysql.cj.jdbc.Driver"
+              url="jdbc:mysql://localhost:3307/room-booking?useSSL=false&amp;allowPublicKeyRetrieval=true"
+              username="student"
+              password=""
+              maxTotal="10"
+              maxIdle="5"
+              maxWaitMillis="10000"/>
+</Context>

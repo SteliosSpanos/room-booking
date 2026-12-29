@@ -1,0 +1,14 @@
+body { font-family: sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: .5rem; }
+nav .who { margin-left: auto; }
+nav form { margin: 0; }
+.card { display: flex; flex-direction: column; gap: .5rem; max-width: 20rem; }
+.card label { display: flex; flex-direction: column; }
+.error { color: #b00020; }
+.success { color: #1b6e2a; }
+table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
+td form { margin: 0; }
+.booked { background: #f4b6b6; }
+.strip { display: flex; }
+.strip span { flex: 1; border: 1px solid #ccc; padding: .4rem 0; text-align: center; font-size: .75rem; }
