@@ -1,6 +1,6 @@
 # Room booking
 
-A university room booking web application (labs, classrooms and study rooms), written for the Network Programming assignment. The specification is in [`docs/assignment.pdf`](docs/assignment.pdf).
+A university room booking web application (labs, classrooms and study rooms), written for the Network Programming assignment.
 
 **Stack:** Java 21, Servlets, JSP with JSTL, JDBC, Jersey with Jackson, MySQL 8.4, Apache Tomcat 10.1, Maven.
 
