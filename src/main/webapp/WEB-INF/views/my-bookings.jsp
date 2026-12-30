@@ -16,7 +16,7 @@
     <c:forEach var="b" items="${upcoming}">
         <tr>
             <td><c:out value="${b.date}"/></td>
-            <td>${b.startHour}:00 - ${b.endHour}:00</td>
+            <td>${b.startFormatted} - ${b.endFormatted}</td>
             <td><c:out value="${b.roomCode}"/></td>
             <td>${b.people}</td>
             <td><c:out value="${b.purpose}"/></td>
@@ -24,7 +24,7 @@
             <td>
                 <c:if test="${b.status == 'ACTIVE'}">
                     <form method="post" action="<c:url value='/bookings'/>">
-                        <input type="hidden" name="csrf" value="${csrfToken}">
+                        <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
                         <input type="hidden" name="id" value="${b.id}">
                         <button type="submit">Cancel</button>
                     </form>
@@ -43,7 +43,7 @@
     <c:forEach var="b" items="${past}">
         <tr>
             <td><c:out value="${b.date}"/></td>
-            <td>${b.startHour}:00 - ${b.endHour}:00</td>
+            <td>${b.startFormatted} - ${b.endFormatted}</td>
             <td><c:out value="${b.roomCode}"/></td>
             <td>${b.people}</td>
             <td><c:out value="${b.purpose}"/></td>

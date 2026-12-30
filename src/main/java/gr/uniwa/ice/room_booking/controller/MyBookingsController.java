@@ -10,8 +10,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,13 +25,12 @@ public class MyBookingsController extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         User user = (User) req.getSession().getAttribute("user");
         LocalDateTime now = LocalDateTime.now();
-        LocalDate today = now.toLocalDate();
 
         List<Booking> upcoming = new ArrayList<>();
         List<Booking> past = new ArrayList<>();
         try {
             for (Booking b : bookings.findByUser(user.getId())) {
-                boolean notStarted = b.getDate().isAfter(today) || (b.getDate().isEqual(today) && b.getStartHour() > now.getHour());
+                boolean notStarted = LocalDateTime.of(b.getDate(), b.getStart()).isAfter(now);
                 if (notStarted) {
                     upcoming.add(b);
                 } else {
@@ -62,7 +61,7 @@ public class MyBookingsController extends HttpServlet {
         LocalDateTime now = LocalDateTime.now();
 
         try {
-            if (bookings.cancel(id, user.getId(), now.toLocalDate(), now.getHour())) {
+            if (bookings.cancel(id, user.getId(), now.toLocalDate(), now.toLocalTime().truncatedTo(ChronoUnit.MINUTES))) {
                 req.getSession().setAttribute("flash", "Booking cancelled.");
             } else {
                 req.getSession().setAttribute("flashError", "This booking cannot be cancelled.");
