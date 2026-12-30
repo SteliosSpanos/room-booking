@@ -1,14 +1,18 @@
 package gr.uniwa.ice.room_booking.model;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 public class Booking {
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+
     private final int id;
     private final int roomId;
     private final int userId;
     private final LocalDate date;
-    private final int startHour;
-    private final int endHour;
+    private final LocalTime start;
+    private final LocalTime end;
     private final int people;
     private final String purpose;
     private final BookingStatus status;
@@ -17,14 +21,14 @@ public class Booking {
     private String roomCode;
     private String username;
 
-    public Booking(int id, int roomId, int userId, LocalDate date, int startHour, int endHour,
+    public Booking(int id, int roomId, int userId, LocalDate date, LocalTime start, LocalTime end,
                    int people, String purpose, BookingStatus status) {
         this.id = id;
         this.roomId = roomId;
         this.userId = userId;
         this.date = date;
-        this.startHour = startHour;
-        this.endHour = endHour;
+        this.start = start;
+        this.end = end;
         this.people = people;
         this.purpose = purpose;
         this.status = status;
@@ -46,12 +50,20 @@ public class Booking {
         return date;
     }
 
-    public int getStartHour() {
-        return startHour;
+    public LocalTime getStart() {
+        return start;
     }
 
-    public int getEndHour() {
-        return endHour;
+    public LocalTime getEnd() {
+        return end;
+    }
+
+    public String getStartFormatted() {
+        return start.format(TIME_FORMAT);
+    }
+
+    public String getEndFormatted() {
+        return end.format(TIME_FORMAT);
     }
 
     public int getPeople() {
