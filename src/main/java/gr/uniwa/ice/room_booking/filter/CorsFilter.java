@@ -22,6 +22,7 @@ public final class CorsFilter implements ContainerResponseFilter {
             String found = (String) context.lookup("java:comp/env/allowedOrigins");
             return Arrays.stream(found.split(","))
                     .map(String::trim)
+                    .filter(origin -> !origin.isEmpty())
                     .toList();
         } catch (NamingException e) {
             return List.of(); // not set: no other origin may read the API
