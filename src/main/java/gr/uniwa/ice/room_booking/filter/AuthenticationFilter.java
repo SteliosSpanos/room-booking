@@ -22,7 +22,7 @@ public class AuthenticationFilter extends HttpFilter {
         }
 
         // If the request goes to a public resource let it through without a session
-        if (PUBLIC_PATHS.contains(path) || path.startsWith("/css/") || path.equals("/api") || path.startsWith("/api/")) {
+        if (isPublicPath(path)) {
             chain.doFilter(req, resp);
             return;
         }
@@ -42,5 +42,9 @@ public class AuthenticationFilter extends HttpFilter {
             req.getSession().setAttribute("returnTo", target);
         }
         resp.sendRedirect(req.getContextPath() + "/login");
+    }
+
+    private static boolean isPublicPath(String path) {
+        return PUBLIC_PATHS.contains(path) || path.startsWith("/api/") || path.startsWith("/css/");
     }
 }
