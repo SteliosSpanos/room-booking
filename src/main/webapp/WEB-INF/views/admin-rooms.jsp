@@ -22,7 +22,7 @@
             <td>
                 <form method="post" action="<c:url value='/admin/rooms/delete'/>"
                       onsubmit="return confirm('Delete this room and its old bookings?')">
-                    <input type="hidden" name="csrf" value="${csrfToken}">
+                    <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
                     <input type="hidden" name="id" value="${room.id}">
                     <button type="submit">Delete</button>
                 </form>

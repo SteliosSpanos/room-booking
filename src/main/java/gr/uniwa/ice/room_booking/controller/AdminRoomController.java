@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -65,31 +66,10 @@ public class AdminRoomController extends HttpServlet {
 
         String code = param(req, "code");
         String name = param(req, "name");
-        String typeText = param(req, "type");
+        RoomType type = parseType(param(req, "type"));
         Integer capacity = parseInt(param(req, "capacity"));
 
-        Map<String, String> errors = new HashMap<>();
-        if (code.isEmpty() || code.length() > 20) {
-            errors.put("code", "Required, at most 20 characters");
-        }
-
-        if (name.isEmpty() || name.length() > 100) {
-            errors.put("name", "Required, at most 100 characters");
-        }
-
-        RoomType type = null;
-        for (RoomType t : RoomType.values()) {
-            if (t.name().equals(typeText)) {
-                type = t;
-            }
-        }
-        if (type == null) {
-            errors.put("type", "Choose a type");
-        }
-
-        if (capacity == null || capacity <= 0) {
-            errors.put("capacity", "A whole number greater than 0");
-        }
+        Map<String, String> errors = validate(code, name, type, capacity);
 
         if (errors.isEmpty()) {
             if (id == null) {
@@ -123,7 +103,7 @@ public class AdminRoomController extends HttpServlet {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        if (rooms.delete(id, now.toLocalDate(), now.getHour())) {
+        if (rooms.delete(id, now.toLocalDate(), now.toLocalTime().truncatedTo(ChronoUnit.MINUTES))) {
             req.getSession().setAttribute("flash", "Room deleted.");
         } else if (rooms.findById(id).isPresent()) {
             req.getSession().setAttribute("flashError", "The room has upcoming bookings and cannot be deleted.");
@@ -153,12 +133,38 @@ public class AdminRoomController extends HttpServlet {
         req.getRequestDispatcher(FORM_VIEW).forward(req, resp);
     }
 
+    private static Map<String, String> validate(String code, String name, RoomType type, Integer capacity) {
+        Map<String, String> errors = new HashMap<>();
+        if (code.isEmpty() || code.length() > 20) {
+            errors.put("code", "Required, at most 20 characters");
+        }
+        if (name.isEmpty() || name.length() > 100) {
+            errors.put("name", "Required, at most 100 characters");
+        }
+        if (type == null) {
+            errors.put("type", "Choose a type");
+        }
+        if (capacity == null || capacity <= 0) {
+            errors.put("capacity", "A whole number greater than 0");
+        }
+        return errors;
+    }
+
     private static Integer parseInt(String text) {
         try {
             return Integer.valueOf(text);
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static RoomType parseType(String text) {
+        for (RoomType t : RoomType.values()) {
+            if (t.name().equals(text)) {
+                return t;
+            }
+        }
+        return null;
     }
 
     private static String param(HttpServletRequest req, String name) {

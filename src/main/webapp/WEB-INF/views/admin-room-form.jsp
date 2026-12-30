@@ -17,7 +17,7 @@
 <c:set var="capacity" value="${empty errors ? room.capacity : param.capacity}"/>
 
 <form class="card" method="post" action="<c:url value='/admin/rooms/form'/>">
-    <input type="hidden" name="csrf" value="${csrfToken}">
+    <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
     <input type="hidden" name="id" value="<c:out value='${param.id}'/>">
 
     <label>Code <input name="code" maxlength="20" value="<c:out value='${code}'/>" required></label>
