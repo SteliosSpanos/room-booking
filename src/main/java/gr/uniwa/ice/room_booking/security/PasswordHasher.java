@@ -15,7 +15,7 @@ public final class PasswordHasher {
     public static boolean matches(String password, String storedHash) {
         try {
             return BCrypt.checkpw(password, storedHash);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | StringIndexOutOfBoundsException e) {
             return false; // Stored value is not a bcrypt hash
         }
     }
