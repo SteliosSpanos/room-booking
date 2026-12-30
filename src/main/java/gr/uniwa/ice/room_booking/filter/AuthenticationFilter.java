@@ -16,10 +16,7 @@ public class AuthenticationFilter extends HttpFilter {
     @Override
     protected void doFilter(HttpServletRequest req, HttpServletResponse resp, FilterChain chain) throws ServletException, IOException {
         // Builds the path without the context path
-        String path = req.getServletPath();
-        if (req.getPathInfo() != null) {
-            path += req.getPathInfo();
-        }
+        String path = getPathWithinApp(req);
 
         // If the request goes to a public resource let it through without a session
         if (isPublicPath(path)) {
@@ -46,5 +43,14 @@ public class AuthenticationFilter extends HttpFilter {
 
     private static boolean isPublicPath(String path) {
         return PUBLIC_PATHS.contains(path) || path.startsWith("/api/") || path.startsWith("/css/");
+    }
+
+    private static String getPathWithinApp(HttpServletRequest req) {
+        String path = req.getServletPath();
+        String pathInfo = req.getPathInfo();
+        if (pathInfo != null) {
+            path += pathInfo;
+        }
+        return path;
     }
 }
