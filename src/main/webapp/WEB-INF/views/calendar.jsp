@@ -34,16 +34,16 @@
         |
         <a href="<c:url value='/rooms/calendar'><c:param name='roomId' value='${selectedRoomId}'/><c:param name='date' value='${nextWeek}'/></c:url>">Next week</a>
     </p>
-    <table>
+    <table class="calendar">
         <tr>
-            <th>Hour</th>
+            <th>Time</th>
             <c:forEach var="day" items="${days}">
                 <th>${day.dayOfWeek}<br>${day}</th>
             </c:forEach>
         </tr>
         <c:forEach var="row" items="${grid}">
             <tr>
-                <th>${row.key}:00</th>
+                <th>${row.key}</th>
                 <c:forEach var="booked" items="${row.value}">
                     <td class="${booked ? 'booked' : ''}">${booked ? 'Booked' : ''}</td>
                 </c:forEach>
