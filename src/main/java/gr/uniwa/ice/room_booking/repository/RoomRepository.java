@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -46,21 +47,21 @@ public class RoomRepository {
         }
     }
 
-    public List<Room> findAvailable(LocalDate date, int start, int end, int minCapacity) throws SQLException {
+    public List<Room> findAvailable(LocalDate date, LocalTime start, LocalTime end, int minCapacity) throws SQLException {
         String sql = """
                 SELECT r.id, r.code, r.name, r.type, r.capacity FROM rooms r
                 WHERE r.capacity >= ?
                 AND NOT EXISTS (SELECT 1 FROM bookings b
                                 WHERE b.room_id = r.id AND b.booking_date = ?
                                 AND b.status = 'ACTIVE'
-                                AND b.start_hour < ? AND ? < b.end_hour)
+                                AND b.start_time < ? AND ? < b.end_time)
                 ORDER BY r.code""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, minCapacity);
             statement.setObject(2, date, Types.DATE);
-            statement.setInt(3, end);
-            statement.setInt(4, start);
+            statement.setObject(3, end);
+            statement.setObject(4, start);
             return readList(statement);
         }
     }
@@ -96,20 +97,20 @@ public class RoomRepository {
     }
 
     // Deletes the room only if it has no upcoming active booking
-    public boolean delete(int id, LocalDate today, int currentHour) throws SQLException {
+    public boolean delete(int id, LocalDate today, LocalTime now) throws SQLException {
         String sql = """
                 DELETE FROM rooms
                 WHERE id = ?
                 AND NOT EXISTS (SELECT 1 FROM bookings
                                 WHERE room_id = ? AND status = 'ACTIVE'
-                                AND (booking_date > ? OR (booking_date = ? AND end_hour > ?)))""";
+                                AND (booking_date > ? OR (booking_date = ? AND end_time > ?)))""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, id);
             statement.setInt(2, id);
             statement.setObject(3, today, Types.DATE);
             statement.setObject(4, today, Types.DATE);
-            statement.setInt(5, currentHour);
+            statement.setObject(5, now);
             return statement.executeUpdate() == 1;
         }
     }
