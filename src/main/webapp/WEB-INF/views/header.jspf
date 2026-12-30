@@ -14,7 +14,7 @@
             <span class="who"><c:out value="${sessionScope.user.username}"/></span>
             <a href="<c:url value='/password'/>">Change password</a>
             <form method="post" action="<c:url value='/logout'/>">
-                <input type="hidden" name="csrf" value="${csrfToken}">
+                <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
                 <button type="submit">Logout</button>
             </form>
         </c:when>
