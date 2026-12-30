@@ -28,8 +28,8 @@ CREATE TABLE bookings (
     room_id INT NOT NULL,
     user_id INT NOT NULL,
     booking_date DATE NOT NULL,
-    start_hour INT NOT NULL,
-    end_hour INT NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
     people INT NOT NULL,
     purpose VARCHAR(255) NOT NULL,
     status VARCHAR(10) NOT NULL DEFAULT 'ACTIVE',
@@ -37,12 +37,12 @@ CREATE TABLE bookings (
     -- Deleting a room also deletes its past and cancelled bookings
     CONSTRAINT fk_bookings_room FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
     CONSTRAINT fk_bookings_user FOREIGN KEY (user_id) REFERENCES users(id),
-    CONSTRAINT chk_bookings_hours CHECK (start_hour >= 8 AND end_hour <= 21 AND start_hour < end_hour),
+    CONSTRAINT chk_bookings_hours CHECK (start_time >= '08:00' AND end_time <= '21:00' AND start_time < end_time),
     CONSTRAINT chk_bookings_people CHECK (people > 0),
     CONSTRAINT chk_bookings_status CHECK (status IN ('ACTIVE', 'CANCELLED')),
 
-    INDEX idx_bookings_room_date_status (room_id, booking_date, status, start_hour, end_hour),
-    INDEX idx_bookings_user_date (user_id, booking_date, start_hour)
+    INDEX idx_bookings_room_date_status (room_id, booking_date, status, start_time, end_time),
+    INDEX idx_bookings_user_date (user_id, booking_date, start_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Test data. All users have the password: password123
@@ -56,17 +56,17 @@ INSERT INTO rooms (id, code, name, type, capacity) VALUES
     (2, 'K16.102', 'Αίθουσα Διδασκαλίας', 'TEACHING', 60),
     (3, 'K16.103', 'Αίθουσα Μελέτης', 'STUDY', 8);
 
-INSERT INTO bookings (room_id, user_id, booking_date, start_hour, end_hour, people, purpose, status) VALUES
+INSERT INTO bookings (room_id, user_id, booking_date, start_time, end_time, people, purpose, status) VALUES
     -- 10-12 and 14-15, as in the assignment's example
-    (1, 2, '2027-01-15', 10, 12, 20, 'Μελέτη για Βάσεις Δεδομένων', 'ACTIVE'),
-    (1, 1, '2027-01-15', 14, 15, 10, 'Συνάντηση', 'ACTIVE'),
+    (1, 2, '2027-01-15', '10:00', '12:00', 20, 'Μελέτη για Βάσεις Δεδομένων', 'ACTIVE'),
+    (1, 1, '2027-01-15', '14:00', '15:00', 10, 'Συνάντηση', 'ACTIVE'),
     -- back-to-back bookings
-    (2, 2, '2027-01-15', 10, 12, 40, 'Επανάληψη', 'ACTIVE'),
-    (2, 1, '2027-01-15', 12, 14, 50, 'Σεμινάριο', 'ACTIVE'),
+    (2, 2, '2027-01-15', '10:00', '12:00', 40, 'Επανάληψη', 'ACTIVE'),
+    (2, 1, '2027-01-15', '12:00', '14:00', 50, 'Σεμινάριο', 'ACTIVE'),
     -- cancelled: does not occupy the room
-    (3, 2, '2027-01-15', 9, 11, 4, 'Ομαδική εργασία', 'CANCELLED'),
+    (3, 2, '2027-01-15', '09:00', '11:00', 4, 'Ομαδική εργασία', 'CANCELLED'),
     -- past booking
-    (3, 2, '2026-12-01', 16, 18, 5, 'Προετοιμασία εξέτασης', 'ACTIVE'),
+    (3, 2, '2026-12-01', '16:00', '18:00', 5, 'Προετοιμασία εξέτασης', 'ACTIVE'),
     -- always upcoming, relative to the day this script is loaded
-    (1, 2, CURDATE() + INTERVAL 7 DAY, 16, 18, 15, 'Εργασία Δικτύων', 'ACTIVE'),
-    (2, 3, CURDATE() + INTERVAL 7 DAY, 18, 20, 30, 'Διάλεξη', 'ACTIVE');
+    (1, 2, CURDATE() + INTERVAL 7 DAY, '16:00', '18:00', 15, 'Εργασία Δικτύων', 'ACTIVE'),
+    (2, 3, CURDATE() + INTERVAL 7 DAY, '18:00', '20:00', 30, 'Διάλεξη', 'ACTIVE');
