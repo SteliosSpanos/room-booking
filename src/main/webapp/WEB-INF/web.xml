@@ -5,14 +5,11 @@
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
 
-    <!-- Name of the application, shown in server tools -->
     <display-name>roombooking</display-name>
 
-    <!-- Read form data and write responses as UTF-8, so Greek text is not garbled -->
     <request-character-encoding>UTF-8</request-character-encoding>
     <response-character-encoding>UTF-8</response-character-encoding>
 
-    <!-- Login sessions -->
     <session-config>
         <!-- Minutes of inactivity before the session expires -->
         <session-timeout>30</session-timeout>
