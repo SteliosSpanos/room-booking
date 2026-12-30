@@ -20,7 +20,7 @@ public class RegisterController extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        req.getRequestDispatcher(VIEW).forward(req, resp); // It forwards the same request to register.jsp
+        req.getRequestDispatcher(VIEW).forward(req, resp);
     }
 
     @Override
@@ -31,19 +31,7 @@ public class RegisterController extends HttpServlet {
         password = password == null ? "" : password;
         String confirm = req.getParameter("confirm");
 
-        Map<String, String> errors = new HashMap<>();
-        if (!username.matches("[A-Za-z0-9_.-]{3,50}")) {
-            errors.put("username", "3-50 characters: letters, digits, _ . -");
-        }
-
-        if (password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            errors.put("password", "At least 8 characters and at most 72 bytes");
-        }
-
-        if (!password.equals(confirm)) {
-            errors.put("confirm", "Passwords do not match");
-        }
-
+        Map<String, String> errors = validate(username, password, confirm);
         if (errors.isEmpty()) {
             try {
                 String passwordHash = PasswordHasher.hash(password);
@@ -58,11 +46,25 @@ public class RegisterController extends HttpServlet {
 
         if (!errors.isEmpty()) {
             req.setAttribute("errors", errors);
-            req.getRequestDispatcher(VIEW).forward(req, resp); // It shows again the register.jsp with the errors
+            req.getRequestDispatcher(VIEW).forward(req, resp);
             return;
         }
 
         req.getSession().setAttribute("flash", "Account created. You can log in.");
         resp.sendRedirect(req.getContextPath() + "/login");
+    }
+
+    private static Map<String, String> validate(String username, String password, String confirm) {
+        Map<String, String> errors = new HashMap<>();
+        if (!username.matches("[A-Za-z0-9_.-]{3,50}")) {
+            errors.put("username", "3-50 characters: letters, digits, _ . -");
+        }
+        if (password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            errors.put("password", "At least 8 characters and at most 72 bytes");
+        }
+        if (!password.equals(confirm)) {
+            errors.put("confirm", "Passwords do not match");
+        }
+        return errors;
     }
 }
