@@ -10,7 +10,7 @@
 <%@ include file="/WEB-INF/views/header.jspf" %>
 <h1>Change password</h1>
 <form class="card" method="post" action="<c:url value='/password'/>">
-    <input type="hidden" name="csrf" value="${csrfToken}">
+    <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
     <label>Current password <input type="password" name="current" required></label>
     <span class="error"><c:out value="${errors.current}"/></span>
     <label>New password <input type="password" name="password" required></label>

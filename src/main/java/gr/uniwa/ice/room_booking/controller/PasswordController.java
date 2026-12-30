@@ -33,21 +33,13 @@ public class PasswordController extends HttpServlet {
         String confirm = raw(req, "confirm");
 
         User user = (User) req.getSession().getAttribute("user");
-        Map<String, String> errors = new HashMap<>();
+        Map<String, String> errors = validate(password, confirm);
 
         try {
             // The session has no password hash, so we read it from the database
             Optional<User> stored = users.findByUsername(user.getUsername());
             if (stored.isEmpty() || !PasswordHasher.matches(current, stored.get().getPasswordHash())) {
                 errors.put("current", "Wrong password");
-            }
-
-            if (password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-                errors.put("password", "At least 8 characters and at most 72 bytes");
-            }
-
-            if (!password.equals(confirm)) {
-                errors.put("confirm", "Passwords do not match");
             }
 
             // false: no row changed, for example the account was deleted in the meantime
@@ -72,5 +64,16 @@ public class PasswordController extends HttpServlet {
     private static String raw(HttpServletRequest req, String name) {
         String value = req.getParameter(name);
         return value == null ? "" : value;
+    }
+
+    private static Map<String, String> validate(String password, String confirm) {
+        Map<String, String> errors = new HashMap<>();
+        if (password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            errors.put("password", "At least 8 characters and at most 72 bytes");
+        }
+        if (!password.equals(confirm)) {
+            errors.put("confirm", "Passwords do not match");
+        }
+        return errors;
     }
 }
