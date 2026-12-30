@@ -9,21 +9,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
 public class BookingRepository {
-    // Saves the booking only if the room is free
-    // Returns false if it overlaps another one
+    // Saves one booking for each date, but only if the room is free on all of them
+    // Returns the dates that overlap another booking: an empty list means everything was saved
     // The room row is locked so that two requests cannot book the same hours at once
-    public boolean create(int roomId, int userId, LocalDate date, int start, int end, int people, String purpose) throws SQLException {
+    public List<LocalDate> create(int roomId, int userId, List<LocalDate> dates, LocalTime start, LocalTime end, int people, String purpose) throws SQLException {
         String lock = "SELECT id FROM rooms WHERE id = ? FOR UPDATE"; // Find the row and lock it until the transaction is over
         String overlap = """
                 SELECT 1 FROM bookings
                 WHERE room_id = ? AND booking_date = ? AND status = 'ACTIVE'
-                AND start_hour < ? AND ? < end_hour""";
+                AND start_time < ? AND ? < end_time""";
         String insert = """
-                INSERT INTO bookings (room_id, user_id, booking_date, start_hour, end_hour, people, purpose)
+                INSERT INTO bookings (room_id, user_id, booking_date, start_time, end_time, people, purpose)
                 VALUES (?, ?, ?, ?, ?, ?, ?)""";
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false); // Everything below belongs to the same transaction
@@ -37,27 +38,35 @@ public class BookingRepository {
                     }
                 }
 
-                overlapStatement.setInt(1, roomId);
-                overlapStatement.setObject(2, date, Types.DATE);
-                overlapStatement.setInt(3, end);
-                overlapStatement.setInt(4, start);
-                try (ResultSet rs = overlapStatement.executeQuery()) {
-                    if (rs.next()) {
-                        conn.rollback();
-                        return false;
+                List<LocalDate> conflicts = new ArrayList<>();
+                for (LocalDate date : dates) {
+                    overlapStatement.setInt(1, roomId);
+                    overlapStatement.setObject(2, date, Types.DATE);
+                    overlapStatement.setObject(3, end);
+                    overlapStatement.setObject(4, start);
+                    try (ResultSet rs = overlapStatement.executeQuery()) {
+                        if (rs.next()) {
+                            conflicts.add(date);
+                        }
                     }
                 }
+                if (!conflicts.isEmpty()) {
+                    conn.rollback();
+                    return conflicts;
+                }
 
-                insertStatement.setInt(1, roomId);
-                insertStatement.setInt(2, userId);
-                insertStatement.setObject(3, date, Types.DATE);
-                insertStatement.setInt(4, start);
-                insertStatement.setInt(5, end);
-                insertStatement.setInt(6, people);
-                insertStatement.setString(7, purpose);
-                insertStatement.executeUpdate();
+                for (LocalDate date : dates) {
+                    insertStatement.setInt(1, roomId);
+                    insertStatement.setInt(2, userId);
+                    insertStatement.setObject(3, date, Types.DATE);
+                    insertStatement.setObject(4, start);
+                    insertStatement.setObject(5, end);
+                    insertStatement.setInt(6, people);
+                    insertStatement.setString(7, purpose);
+                    insertStatement.executeUpdate();
+                }
                 conn.commit();
-                return true;
+                return conflicts;
             } catch (SQLException e) {
                 conn.rollback();
                 throw e;
@@ -67,12 +76,12 @@ public class BookingRepository {
 
     public List<Booking> findByUser(int userId) throws SQLException {
         String sql = """
-                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_hour, b.end_hour, b.people, b.purpose, b.status, r.code, u.username
+                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_time, b.end_time, b.people, b.purpose, b.status, r.code, u.username
                 FROM bookings b
                 JOIN rooms r ON r.id = b.room_id
                 JOIN users u ON u.id = b.user_id
                 WHERE b.user_id = ?
-                ORDER BY b.booking_date, b.start_hour""";
+                ORDER BY b.booking_date, b.start_time""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, userId);
@@ -83,13 +92,13 @@ public class BookingRepository {
     // For the admin page. A null date or roomId means no filter on it
     public List<Booking> findAll(LocalDate date, Integer roomId) throws SQLException {
         String sql = """
-                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_hour, b.end_hour, b.people, b.purpose, b.status, r.code, u.username
+                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_time, b.end_time, b.people, b.purpose, b.status, r.code, u.username
                 FROM bookings b
                 JOIN rooms r ON r.id = b.room_id
                 JOIN users u ON u.id = b.user_id
                 WHERE (? IS NULL OR b.booking_date = ?)
                 AND (? IS NULL OR b.room_id = ?)
-                ORDER BY b.booking_date, b.start_hour, r.code""";
+                ORDER BY b.booking_date, b.start_time, r.code""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setObject(1, date, Types.DATE);
@@ -100,15 +109,15 @@ public class BookingRepository {
         }
     }
 
-    // Used by the public API: send out only start and end hours, never the other fields
+    // Used by the public API: send out only start and end times, never the other fields
     public List<Booking> findActiveByRoomAndDate(int roomId, LocalDate date) throws SQLException {
         String sql = """
-                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_hour, b.end_hour, b.people, b.purpose, b.status, r.code, u.username
+                SELECT b.id, b.room_id, b.user_id, b.booking_date, b.start_time, b.end_time, b.people, b.purpose, b.status, r.code, u.username
                 FROM bookings b
                 JOIN rooms r ON r.id = b.room_id
                 JOIN users u ON u.id = b.user_id
                 WHERE b.room_id = ? AND b.booking_date = ? AND b.status = 'ACTIVE'
-                ORDER BY b.start_hour""";
+                ORDER BY b.start_time""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, roomId);
@@ -118,18 +127,18 @@ public class BookingRepository {
     }
 
     // Cancels a booking that has not started yet, only if it belongs to this user
-    public boolean cancel(int bookingId, int userId, LocalDate today, int currentHour) throws SQLException {
+    public boolean cancel(int bookingId, int userId, LocalDate today, LocalTime now) throws SQLException {
         String sql = """
                 UPDATE bookings SET status = 'CANCELLED'
                 WHERE id = ? AND user_id = ? AND status = 'ACTIVE'
-                AND (booking_date > ? OR (booking_date = ? AND start_hour > ?))""";
+                AND (booking_date > ? OR (booking_date = ? AND start_time > ?))""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, bookingId);
             statement.setInt(2, userId);
             statement.setObject(3, today, Types.DATE);
             statement.setObject(4, today, Types.DATE);
-            statement.setInt(5, currentHour);
+            statement.setObject(5, now);
             return statement.executeUpdate() == 1;
         }
     }
@@ -160,8 +169,8 @@ public class BookingRepository {
                 rs.getInt("room_id"),
                 rs.getInt("user_id"),
                 rs.getObject("booking_date", LocalDate.class),
-                rs.getInt("start_hour"),
-                rs.getInt("end_hour"),
+                rs.getObject("start_time", LocalTime.class),
+                rs.getObject("end_time", LocalTime.class),
                 rs.getInt("people"),
                 rs.getString("purpose"),
                 BookingStatus.valueOf(rs.getString("status")));
