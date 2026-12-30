@@ -26,7 +26,7 @@ public class CsrfFilter extends HttpFilter {
 
     @Override
     protected void doFilter(HttpServletRequest req, HttpServletResponse resp, FilterChain chain) throws ServletException, IOException {
-        String path = getNormalizedPath(req);
+        String path = getPathWithinApp(req);
 
         if (isExcludedPath(path)) {
             chain.doFilter(req, resp);
@@ -55,31 +55,29 @@ public class CsrfFilter extends HttpFilter {
         chain.doFilter(req, resp);
     }
 
-    private String getNormalizedPath(HttpServletRequest req) {
-        String servletPath = req.getServletPath();
-        if (servletPath != null && !servletPath.isEmpty()) {
-            return servletPath;
+    private static String getPathWithinApp(HttpServletRequest req) {
+        String path = req.getServletPath();
+        String pathInfo = req.getPathInfo();
+        if (pathInfo != null) {
+            path += pathInfo;
         }
-        String uri = req.getRequestURI();
-        String ctxPath = req.getContextPath();
-        return (ctxPath != null && uri.startsWith(ctxPath)) ? uri.substring(ctxPath.length()) : uri;
+        return path;
     }
 
-    private boolean isExcludedPath(String path) {
-        return path.equals("/api")
-                || path.startsWith("/api/")
+    private static boolean isExcludedPath(String path) {
+        return path.startsWith("/api/")
                 || path.startsWith("/css/")
                 || path.startsWith("/js/")
                 || path.startsWith("/images/");
     }
 
-    private String generateToken() {
+    private static String generateToken() {
         byte[] bytes = new byte[TOKEN_BYTES];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private String extractSubmittedToken(HttpServletRequest req) {
+    private static String extractSubmittedToken(HttpServletRequest req) {
         String fromParam = req.getParameter(CSRF_PARAM_NAME);
         if (fromParam != null && !fromParam.isBlank()) {
             return fromParam.trim();
@@ -88,7 +86,7 @@ public class CsrfFilter extends HttpFilter {
         return (fromHeader != null && !fromHeader.isBlank()) ? fromHeader.trim() : null;
     }
 
-    private boolean constantTimeEquals(String expected, String actual) {
+    private static boolean constantTimeEquals(String expected, String actual) {
         byte[] a = expected.getBytes(StandardCharsets.UTF_8);
         byte[] b = actual.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(a, b);
