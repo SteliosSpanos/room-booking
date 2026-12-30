@@ -10,7 +10,7 @@
 <%@ include file="/WEB-INF/views/header.jspf" %>
 <h1>Register</h1>
 <form class="card" method="post" action="<c:url value='/register'/>">
-    <input type="hidden" name="csrf" value="${csrfToken}">
+    <input type="hidden" name="csrf" value="${sessionScope.csrfToken}">
     <label>Username <input name="username" value="<c:out value='${param.username}'/>" required></label>
     <span class="error"><c:out value="${errors.username}"/></span>
     <label>Password <input type="password" name="password" required></label>
