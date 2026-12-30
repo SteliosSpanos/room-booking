@@ -13,21 +13,9 @@
 <form id="search-form" class="card" data-api="<c:url value='/api/rooms/available'/>">
     <label>Date <input type="date" name="date" required></label>
 
-    <label>Start hour
-        <select name="start" required>
-            <c:forEach var="hour" begin="8" end="20">
-                <option value="${hour}">${hour}:00</option>
-            </c:forEach>
-        </select>
-    </label>
+    <label>Start time <input type="time" name="start" min="08:00" max="21:00" step="900" required></label>
 
-    <label>End hour
-        <select name="end" required>
-            <c:forEach var="hour" begin="9" end="21">
-                <option value="${hour}">${hour}:00</option>
-            </c:forEach>
-        </select>
-    </label>
+    <label>End time <input type="time" name="end" min="08:00" max="21:00" step="900" required></label>
 
     <label>People <input type="number" name="capacity" min="1"></label>
 
