@@ -35,7 +35,7 @@ public class MyBookingsController extends HttpServlet {
                 if (notEnded) {
                     upcoming.add(b);
                 } else {
-                    past.add(b);
+                    past.add(0, b); // Insert each past booking at front
                 }
             }
         } catch (SQLException e) {
