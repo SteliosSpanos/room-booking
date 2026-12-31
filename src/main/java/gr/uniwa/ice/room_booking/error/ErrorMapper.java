@@ -10,6 +10,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 // Turns every exception of the API into JSON, instead of Tomcat's HTML error page
+// ex. the API throws a WebApplicationException(e) and then Jersey catches it and calls toResponse(e)
 @Provider
 public class ErrorMapper implements ExceptionMapper<Exception> {
     private static final Logger LOGGER = Logger.getLogger(ErrorMapper.class.getName());

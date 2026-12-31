@@ -3,13 +3,23 @@ const form = document.getElementById("booking-form");
 const booked = document.getElementById("booked");
 const strip = document.getElementById("strip");
 
-// One cell for each hour from 8 to 21; the booked ones are coloured
+// Minutes after midnight as "HH:mm", the format of the API
+function toTime(minutes) {
+    const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+    const mm = String(minutes % 60).padStart(2, "0");
+    return hh + ":" + mm;
+}
+
+// One cell for each quarter of an hour from 8 to 21; the booked ones are coloured
 function drawStrip(hours) {
-    for (let hour = 8; hour < 21; hour++) {
+    for (let minutes = 8 * 60; minutes < 21 * 60; minutes += 15) {
         const cell = document.createElement("span");
-        const taken = hours.some(h => h.start <= hour && hour < h.end);
-        cell.textContent = hour;
-        cell.title = hour + ":00 - " + (hour + 1) + ":00 " + (taken ? "booked" : "free");
+        const from = toTime(minutes);
+        const to = toTime(minutes + 15);
+        // "HH:mm" strings compare in time order
+        const taken = hours.some(h => h.start < to && from < h.end);
+        cell.textContent = minutes % 60 === 0 ? minutes / 60 : ""; // label only the full hours
+        cell.title = from + " - " + to + " " + (taken ? "booked" : "free");
         cell.className = taken ? "booked" : "";
         strip.append(cell);
     }
@@ -33,7 +43,7 @@ async function showBookedHours() {
             throw new Error("HTTP " + response.status);
         }
         hours = await response.json();
-        const list = hours.map(h => h.start + ":00 - " + h.end + ":00").join(", ");
+        const list = hours.map(h => h.start + " - " + h.end).join(", ");
         message = hours.length === 0 ? "No bookings on this day." : "Already booked: " + list;
     } catch (error) {
         message = "Could not load the booked hours.";

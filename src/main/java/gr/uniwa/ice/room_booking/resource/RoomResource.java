@@ -1,8 +1,10 @@
 package gr.uniwa.ice.room_booking.resource;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import gr.uniwa.ice.room_booking.model.Booking;
 import gr.uniwa.ice.room_booking.model.Room;
 import gr.uniwa.ice.room_booking.model.RoomType;
+import gr.uniwa.ice.room_booking.model.RoomState;
 import gr.uniwa.ice.room_booking.repository.BookingRepository;
 import gr.uniwa.ice.room_booking.repository.RoomRepository;
 import jakarta.ws.rs.GET;
@@ -15,20 +17,33 @@ import jakarta.ws.rs.core.MediaType;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+// MediaType.APPLICATION_JSON means that these methods return application/json
+// Sets Content-Type header and tells Jersey to use Jackson
 @Path("/rooms")
 @Produces(MediaType.APPLICATION_JSON)
 public class RoomResource {
-    private static final int OPENING_HOUR = 8;
-    private static final int CLOSING_HOUR = 21;
+    private static final LocalTime OPENING_TIME = LocalTime.of(8, 0);
+    private static final LocalTime CLOSING_TIME = LocalTime.of(21, 0);
+    private static final String TIME_PATTERN = "HH:mm";
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern(TIME_PATTERN)
+            .withResolverStyle(ResolverStyle.STRICT); // otherwise 24:00 is read as 00:00
     private final RoomRepository rooms = new RoomRepository();
     private final BookingRepository bookings = new BookingRepository();
 
-    public record BookedHours(int start, int end) {}
+    // Without @JsonFormat, Jackson would write the seconds too ("10:30:00")
+    public record BookedHours(@JsonFormat(pattern = TIME_PATTERN) LocalTime start,
+                              @JsonFormat(pattern = TIME_PATTERN) LocalTime end) {}
 
-    public record RoomStatus(int roomId, String code, LocalDate date, int hour, String state, Integer until) {}
+    public record RoomStatus(int roomId, String code, LocalDate date,
+                             @JsonFormat(pattern = TIME_PATTERN) LocalTime time, RoomState state,
+                             @JsonFormat(pattern = TIME_PATTERN) LocalTime until) {}
 
     @GET
     public List<Room> list(@QueryParam("type") String type,
@@ -43,14 +58,14 @@ public class RoomResource {
                                 @QueryParam("end") String end,
                                 @QueryParam("capacity") String capacity) throws SQLException {
         LocalDate day = parseDate(date);
-        int from = parseInt(start, "start");
-        int to = parseInt(end, "end");
-        if (to <= from) {
+        LocalTime from = parseTime(start, "start");
+        LocalTime to = parseTime(end, "end");
+        if (!to.isAfter(from)) {
             throw badRequest("end must be after start");
         }
 
-        if (from < OPENING_HOUR || to > CLOSING_HOUR) {
-            throw badRequest("The building is open from 8 to 21");
+        if (from.isBefore(OPENING_TIME) || to.isAfter(CLOSING_TIME)) {
+            throw badRequest("The building is open from 08:00 to 21:00");
         }
 
         return rooms.findAvailable(day, from, to, parseCapacity(capacity));
@@ -68,7 +83,7 @@ public class RoomResource {
                                          @QueryParam("date") String date) throws SQLException {
         Room room = findRoom(id);
         return bookings.findActiveByRoomAndDate(room.getId(), parseDate(date)).stream()
-                .map(b -> new BookedHours(b.getStartHour(), b.getEndHour()))
+                .map(b -> new BookedHours(b.getStart(), b.getEnd()))
                 .toList();
     }
 
@@ -76,43 +91,40 @@ public class RoomResource {
     @Path("/{id}/status")
     public RoomStatus status(@PathParam("id") String id,
                              @QueryParam("date") String date,
-                             @QueryParam("hour") String hour) throws SQLException {
+                             @QueryParam("time") String time) throws SQLException {
         Room room = findRoom(id);
 
         LocalDate day;
-        int time;
-        if (date == null && hour == null) {
+        LocalTime at;
+        if (date == null && time == null) {
             LocalDateTime now = LocalDateTime.now();
             day = now.toLocalDate();
-            time = now.getHour();
+            at = now.toLocalTime().truncatedTo(ChronoUnit.MINUTES);
         } else {
             // If only one of the two is given, parsing the missing one gives 400
             day = parseDate(date);
-            time = parseInt(hour, "hour");
-            if (time < 0 || time > 23) {
-                throw badRequest("Invalid hour");
-            }
+            at = parseTime(time, "time");
         }
 
-        String state = "CLOSED";
-        Integer until = null;
-        if (time >= OPENING_HOUR && time < CLOSING_HOUR) {
-            state = "FREE";
-            until = CLOSING_HOUR;
+        RoomState state = RoomState.CLOSED;
+        LocalTime until = null;
+        if (!at.isBefore(OPENING_TIME) && at.isBefore(CLOSING_TIME)) {
+            state = RoomState.FREE;
+            until = CLOSING_TIME;
 
             for (Booking b : bookings.findActiveByRoomAndDate(room.getId(), day)) {
-                if (b.getStartHour() <= time && time < b.getEndHour()) {
-                    state = "BUSY";
-                    until = b.getEndHour();
-                } else if (state.equals("BUSY") && b.getStartHour() == until) {
-                    until = b.getEndHour();
-                } else if (state.equals("FREE") && b.getStartHour() > time) {
-                    until = b.getStartHour();
+                if (!b.getStart().isAfter(at) && at.isBefore(b.getEnd())) {
+                    state = RoomState.BUSY;
+                    until = b.getEnd();
+                } else if (state == RoomState.BUSY && b.getStart().equals(until)) {
+                    until = b.getEnd();
+                } else if (state == RoomState.FREE && b.getStart().isAfter(at)) {
+                    until = b.getStart();
                     break;
                 }
             }
         }
-        return new RoomStatus(room.getId(), room.getCode(), day, time, state, until);
+        return new RoomStatus(room.getId(), room.getCode(), day, at, state, until);
     }
 
     private Room findRoom(String id) throws SQLException {
@@ -128,6 +140,18 @@ public class RoomResource {
             return Integer.parseInt(text);
         } catch (NumberFormatException e) {
             throw badRequest("Missing or invalid " + name);
+        }
+    }
+
+    private static LocalTime parseTime(String text, String name) {
+        if (text == null) {
+            throw badRequest("Missing " + name);
+        }
+
+        try {
+            return LocalTime.parse(text, TIME_FORMAT);
+        } catch (DateTimeParseException e) {
+            throw badRequest("Invalid " + name);
         }
     }
 

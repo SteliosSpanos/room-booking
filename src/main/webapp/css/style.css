@@ -10,5 +10,6 @@ table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
 th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
 td form { margin: 0; }
 .booked { background: #f4b6b6; }
+.calendar th, .calendar td { padding-top: .1rem; padding-bottom: .1rem; }
 .strip { display: flex; }
-.strip span { flex: 1; border: 1px solid #ccc; padding: .4rem 0; text-align: center; font-size: .75rem; }
+.strip span { flex: 1; min-width: 0; border: 1px solid #ccc; padding: .4rem 0; text-align: center; font-size: .75rem; }
