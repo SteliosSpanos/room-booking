@@ -70,6 +70,9 @@ public class AdminRoomController extends HttpServlet {
         Integer capacity = parseInt(param(req, "capacity"));
 
         Map<String, String> errors = validate(code, name, type, capacity);
+        if (errors.isEmpty() && id != null && isBelowBookedPeople(id, capacity)) {
+            errors.put("capacity", "An upcoming booking has more people than this");
+        }
 
         if (errors.isEmpty()) {
             if (id == null) {
@@ -132,6 +135,17 @@ public class AdminRoomController extends HttpServlet {
         req.setAttribute("types", RoomType.values());
         req.getRequestDispatcher(FORM_VIEW).forward(req, resp);
     }
+
+    // True if the edit lowers the capacity below the people of a booking that has not ended
+    // Other edits are allowed even if a booking is already over the capacity
+    private boolean isBelowBookedPeople(int id, int newCapacity) throws SQLException {
+        Optional<Room> current = rooms.findById(id);
+        if (current.isEmpty() || newCapacity >= current.get().getCapacity()) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        return rooms.hasBookingOver(id, newCapacity, now.toLocalDate(), now.toLocalTime().truncatedTo(ChronoUnit.MINUTES));
+     }
 
     private static Map<String, String> validate(String code, String name, RoomType type, Integer capacity) {
         Map<String, String> errors = new HashMap<>();

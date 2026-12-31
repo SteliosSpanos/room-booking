@@ -126,12 +126,12 @@ public class BookingRepository {
         }
     }
 
-    // Cancels a booking that has not started yet, only if it belongs to this user
+    // Cancels a booking that has not ended yet, only if it belongs to this user
     public boolean cancel(int bookingId, int userId, LocalDate today, LocalTime now) throws SQLException {
         String sql = """
                 UPDATE bookings SET status = 'CANCELLED'
                 WHERE id = ? AND user_id = ? AND status = 'ACTIVE'
-                AND (booking_date > ? OR (booking_date = ? AND start_time > ?))""";
+                AND (booking_date > ? OR (booking_date = ? AND end_time > ?))""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setInt(1, bookingId);

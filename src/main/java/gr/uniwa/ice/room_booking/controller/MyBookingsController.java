@@ -30,8 +30,9 @@ public class MyBookingsController extends HttpServlet {
         List<Booking> past = new ArrayList<>();
         try {
             for (Booking b : bookings.findByUser(user.getId())) {
-                boolean notStarted = LocalDateTime.of(b.getDate(), b.getStart()).isAfter(now);
-                if (notStarted) {
+                // A running booking counts as upcoming until it ends
+                boolean notEnded = LocalDateTime.of(b.getDate(), b.getEnd()).isAfter(now);
+                if (notEnded) {
                     upcoming.add(b);
                 } else {
                     past.add(b);

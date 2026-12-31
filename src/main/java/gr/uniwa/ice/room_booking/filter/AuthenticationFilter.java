@@ -42,7 +42,7 @@ public class AuthenticationFilter extends HttpFilter {
     }
 
     private static boolean isPublicPath(String path) {
-        return PUBLIC_PATHS.contains(path) || path.startsWith("/api/") || path.startsWith("/css/");
+        return PUBLIC_PATHS.contains(path) || path.startsWith("/api/") || path.startsWith("/css/") || path.startsWith("/js/");
     }
 
     private static String getPathWithinApp(HttpServletRequest req) {

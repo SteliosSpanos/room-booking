@@ -67,8 +67,7 @@ public class CsrfFilter extends HttpFilter {
     private static boolean isExcludedPath(String path) {
         return path.startsWith("/api/")
                 || path.startsWith("/css/")
-                || path.startsWith("/js/")
-                || path.startsWith("/images/");
+                || path.startsWith("/js/");
     }
 
     private static String generateToken() {

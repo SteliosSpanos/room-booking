@@ -13,3 +13,5 @@ td form { margin: 0; }
 .calendar th, .calendar td { padding-top: .1rem; padding-bottom: .1rem; }
 .strip { display: flex; }
 .strip span { flex: 1; min-width: 0; border: 1px solid #ccc; padding: .4rem 0; text-align: center; font-size: .75rem; }
+/* An hour label is wider than its cell: keep it above the next cell */
+.strip span:not(:empty) { z-index: 1; }
