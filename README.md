@@ -11,11 +11,13 @@ The diagrams are written in [Mermaid](https://mermaid.js.org/). GitHub draws the
 - [Features](#features)
 - [MVC: what it is and how it works](#mvc-what-it-is-and-how-it-works)
 - [Project architecture](#project-architecture)
+- [How everything connects and flows](#how-everything-connects-and-flows)
 - [Database](#database)
 - [Model classes](#model-classes)
 - [Sequence diagrams](#sequence-diagrams)
 - [Booking rules](#booking-rules)
 - [REST API](#rest-api)
+- [Room screen and CORS](#room-screen-and-cors)
 - [Security](#security)
 - [Configuration](#configuration)
 - [What Tomcat includes, and what it does not](#what-tomcat-includes-and-what-it-does-not)
@@ -26,8 +28,8 @@ The diagrams are written in [Mermaid](https://mermaid.js.org/). GitHub draws the
 
 | Who | Can do |
 |---|---|
-| Visitor | Register, log in, read the public API |
-| `USER` | See and filter rooms, book a room, see and cancel their own bookings, search free rooms, see a room's week, change their password |
+| Visitor | Register, log in, read the public API, watch the room screen |
+| `USER` | See and filter rooms, book a room (once or every week), see and cancel their own bookings, search free rooms, see a room's week, change their password |
 | `ADMIN` | Everything a `USER` can, plus add, edit and delete rooms, and see and cancel all bookings |
 
 Every new account is a `USER`. An `ADMIN` is set by hand in the database.
@@ -89,7 +91,8 @@ The REST API follows the same split without a JSP: the resource class is the con
 ```mermaid
 flowchart TB
     Browser([Browser<br/>HTML, CSS, booking.js, search.js])
-    Ext([Other systems<br/>curl, door screen, mobile app])
+    Ext([Other systems<br/>curl, mobile app])
+    Screen([Room screen<br/>static page on another origin])
 
     subgraph tomcat [Apache Tomcat: roombooking.war]
         F[Filters<br/>Authentication, CSRF, Admin]
@@ -107,6 +110,7 @@ flowchart TB
     Browser -- "pages: GET, POST" --> F
     Browser -- "fetch /api" --> F
     Ext -- "GET /api" --> F
+    Screen -- "GET /api, CORS" --> F
     F -- pages --> C
     F -- "/api, no login" --> R
     F -.-> S
@@ -125,18 +129,19 @@ All Java code is under `src/main/java/gr/uniwa/ice/room_booking/`.
 | `model` | `User`, `Room`, `Booking`, enums `Role`, `RoomType`, `BookingStatus` | Plain data objects |
 | `repository` | `UserRepository`, `RoomRepository`, `BookingRepository`, `DatabaseConnection` | All the SQL |
 | `controller` | `Register`, `Login`, `Logout`, `Room`, `Booking`, `MyBookings`, `AdminRoom`, `AdminBooking`, `Search`, `Calendar`, `Password` | Read the request, validate, call a repository, forward or redirect |
-| `filter` | `AuthenticationFilter`, `CsrfFilter`, `AdminFilter` | Access control and CSRF check before any controller runs |
+| `filter` | `AuthenticationFilter`, `CsrfFilter`, `AdminFilter`, `CorsFilter` | Access control and CSRF check before any controller runs; CORS headers on API answers |
 | `security` | `PasswordHasher` | bcrypt hashing |
 | `resource` | `RoomResource` | REST endpoints |
 | `error` | `ErrorMapper`, `ApiError` | API errors as JSON |
 | `config` | `JacksonConfig` | Dates written as `"2027-01-15"` |
 | `RestApplication` | | Turns Jersey on under `/api` |
 | `src/main/webapp/WEB-INF/views` | JSP pages and `header.jspf` | Display only; not reachable by URL |
-| `src/main/webapp/js/booking.js` | | Shows the booked hours with `fetch` |
+| `src/main/webapp/js/booking.js` | | Shows the booked times with `fetch` |
 | `src/main/webapp/js/search.js` | | Calls `/api/rooms/available` with `fetch` |
 | `src/main/webapp/css/style.css` | | Styling |
 | `src/main/webapp/META-INF/context.xml` | | Database connection pool |
 | `src/main/webapp/WEB-INF/web.xml` | | Filters, session cookie, error pages, UTF-8 |
+| `room-screen/` | | Static room screen, not part of the WAR |
 | `schema.sql` | | Tables and test data |
 | `docker-compose.yaml` | | The MySQL server |
 | `docs/` | | Assignment and course notes |
@@ -159,6 +164,68 @@ All Java code is under `src/main/java/gr/uniwa/ice/room_booking/`.
 | `/admin/rooms/form` | GET, POST | ADMIN |
 | `/admin/rooms/delete` | POST | ADMIN |
 | `/admin/bookings` | GET (filters `date`, `roomId`), POST (cancel) | ADMIN |
+
+## How everything connects and flows
+
+No class here creates the servlets or filters, and there is no `main` method. Tomcat loads the WAR, finds the parts and calls them when a request arrives.
+
+### At startup: who finds what
+
+| Connection | Declared in | What it does |
+|---|---|---|
+| Tomcat to filters | `web.xml` | Creates the three filters and runs them in mapping order: authentication, CSRF, admin |
+| URL to servlet | `@WebServlet` on each controller | `/bookings/new` goes to `BookingController` |
+| URL to REST method | `@ApplicationPath("/api")` on `RestApplication`, `@Path` on `RoomResource` | `/api/rooms/1` goes to `RoomResource.get` |
+| Extra Jersey parts | `@Provider` | Plugs in `JacksonConfig` (JSON dates), `ErrorMapper` (JSON errors) and `CorsFilter` |
+| Java to database | `context.xml` and `DatabaseConnection` | Tomcat builds the pool and publishes it by name (JNDI); Java looks the name up once |
+| Errors to error page | `web.xml` | 403, 404 and uncaught exceptions of pages show `error.jsp` |
+
+### While running: one request, layer by layer
+
+```mermaid
+flowchart LR
+    Req([Request]) --> A[Authentication<br/>Filter]
+    A --> C[CsrfFilter]
+    C -- "/admin/*" --> Ad[AdminFilter]
+    C -- "other pages" --> S[Controller]
+    Ad --> S
+    C -- "/api/*" --> R[RoomResource]
+    S --> Repo[Repository]
+    R --> Repo
+    Repo --> DC[DatabaseConnection]
+    DC --> DB[(MySQL)]
+    S -- forward --> J[JSP] --> H([HTML])
+    S -- redirect --> H2([302: new GET])
+    R --> Js([JSON])
+```
+
+A filter passes the request on with `chain.doFilter`. If it redirects or sends an error instead, nothing after it runs. `/api` requests pass through the authentication and CSRF filters too, but both let them through without a session.
+
+The answer travels back the other way: the repository turns rows into `model` objects, and the controller or resource decides how to show them.
+
+### How data is handed over
+
+| From | To | Carried by |
+|---|---|---|
+| HTML form | Controller | Request parameters (`req.getParameter`) |
+| Controller | JSP | Request attributes (`req.setAttribute("rooms", ...)`, read as `${rooms}`) |
+| One request | The next ones | `HttpSession`: `user`, `csrfToken`, `returnTo`, `flash`, `flashError` |
+| Browser | Session | The `JSESSIONID` cookie |
+| Repository | Controller, resource | `User`, `Room`, `Booking` objects |
+| `RoomResource` | `booking.js`, `search.js`, room screen | JSON |
+| JSP | `booking.js` | The `data-api` attribute of the form, which holds the API address |
+
+### A booking from start to end
+
+1. The browser asks for `GET /bookings/new`. The filters check the login and make sure the session has a CSRF token.
+2. `BookingController.doGet` loads the rooms through `RoomRepository` and forwards to `booking-form.jsp`, which writes the token into a hidden field.
+3. When a room and date are chosen, `booking.js` calls `GET /api/rooms/{id}/bookings?date=` and draws the booked times. This is a second, separate request that goes to `RoomResource`.
+4. The form is sent with `POST /bookings/new`. `CsrfFilter` compares the token.
+5. `BookingController` checks the fields and the [booking rules](#booking-rules), takes the user from the session, and calls `BookingRepository.create`.
+6. On a problem it forwards to the form again with `errors`. On success it stores `flash` in the session and redirects to `/bookings`.
+7. `MyBookingsController` loads the list, and `header.jspf` shows the message once and removes it.
+
+[Sequence diagrams](#sequence-diagrams) shows the same and other actions call by call.
 
 ## Database
 
@@ -185,8 +252,8 @@ erDiagram
         INT room_id FK
         INT user_id FK
         DATE booking_date
-        INT start_hour "8 to 20"
-        INT end_hour "9 to 21"
+        TIME start_time "from 08:00"
+        TIME end_time "up to 21:00"
         INT people "greater than 0"
         VARCHAR purpose
         VARCHAR status "ACTIVE or CANCELLED"
@@ -218,8 +285,8 @@ classDiagram
         int roomId
         int userId
         LocalDate date
-        int startHour
-        int endHour
+        LocalTime start
+        LocalTime end
         int people
         String purpose
         BookingStatus status
@@ -306,29 +373,29 @@ sequenceDiagram
     RR->>DB: SELECT room
     DB-->>RR: room
     RR-->>C: Room
-    C->>C: check fields, hours, past, capacity
+    C->>C: check fields, times, past, capacity
     alt a check fails
         C-->>B: form again with the message
     else all checks pass
-        C->>BR: create(...)
+        C->>BR: create(..., dates, ...)
         BR->>DB: begin transaction
         BR->>DB: SELECT room FOR UPDATE (lock)
-        BR->>DB: SELECT overlapping bookings
-        alt overlap found
+        BR->>DB: SELECT overlapping bookings, for each date
+        alt overlap on any date
             BR->>DB: rollback
-            BR-->>C: false
+            BR-->>C: the dates that overlap
             C-->>B: form with "already booked"
         else room is free
-            BR->>DB: INSERT
+            BR->>DB: INSERT one row for each date
             BR->>DB: commit
-            BR-->>C: true
+            BR-->>C: empty list
             C-->>B: 302 to /bookings
             B->>B: GET /bookings shows "Booking saved."
         end
     end
 ```
 
-### Booked hours with `fetch`
+### Booked times with `fetch`
 
 ```mermaid
 sequenceDiagram
@@ -363,7 +430,7 @@ sequenceDiagram
 
     B->>C: POST /bookings with the booking id
     C->>C: take the user id from the session
-    C->>BR: cancel(id, userId, today, hour)
+    C->>BR: cancel(id, userId, today, now)
     BR->>DB: UPDATE only if own, active and not started
     DB-->>BR: 1 row or 0 rows
     BR-->>C: true or false
@@ -378,21 +445,24 @@ The server checks a new booking in this order:
 flowchart TD
     A[POST /bookings/new] --> B{All fields valid?}
     B -- no --> X[Show the form again<br/>with the message]
-    B -- yes --> C{Within 8-21 and<br/>end after start?}
+    B -- yes --> C{Within 08:00-21:00 and<br/>end after start?}
     C -- no --> X
-    C -- yes --> D{Not in the past?}
+    C -- yes --> Q{Steps of 15 minutes?}
+    Q -- no --> X
+    Q -- yes --> D{Not in the past?}
     D -- no --> X
     D -- yes --> E{People within capacity?}
     E -- no --> X
-    E -- yes --> F{No overlap?}
+    E -- yes --> F{No overlap<br/>on any date?}
     F -- no --> X
     F -- yes --> G[Save and redirect to My bookings]
 ```
 
-- Hours are whole numbers: start from 8 to 20, end from 9 to 21.
-- An hour that has already started today counts as past.
+- Times have minutes, in steps of 15 (10:00, 10:15, ...), between 08:00 and 21:00.
+- A time that has already started today counts as past.
+- A booking can repeat every week, on the same day and time, for 1 to 12 weeks ("Weeks" field). It is saved only if the room is free on every date; otherwise nothing is saved and the message names the dates that are taken. Each week is a normal booking and is cancelled on its own.
 - The user of a booking is taken from the session, never from the form.
-- Two bookings overlap when `startA < endB` and `startB < endA`, so 10-12 and 12-14 do not overlap.
+- Two bookings overlap when `startA < endB` and `startB < endA`, so 10:00-12:00 and 12:00-14:00 do not overlap.
 - `BookingRepository.create` locks the room row (`SELECT ... FOR UPDATE`) inside a transaction, so two requests cannot book the same hours at once.
 - Cancelling changes the status to `CANCELLED`; the row is kept and no longer occupies the room.
 
@@ -404,11 +474,11 @@ Public, read-only, JSON. No login, and no user data in any answer.
 |---|---|
 | `GET /api/rooms` | All rooms; optional `type`, `minCapacity` |
 | `GET /api/rooms/{id}` | One room |
-| `GET /api/rooms/{id}/bookings?date=` | Booked hours of that day |
+| `GET /api/rooms/{id}/bookings?date=` | Booked times of that day |
 | `GET /api/rooms/available?date=&start=&end=` | Rooms free for the whole period; optional `capacity` |
-| `GET /api/rooms/{id}/status` | State now; optional `date` and `hour` (both or neither) |
+| `GET /api/rooms/{id}/status` | State now; optional `date` and `time` (both or neither) |
 
-`type` is `LAB`, `TEACHING` or `STUDY`.
+`type` is `LAB`, `TEACHING` or `STUDY`. Dates are written as `2027-01-15` and times as `10:30` (`HH:mm`).
 
 Examples with the test data:
 
@@ -418,33 +488,54 @@ API=http://localhost:8080/roombooking/api
 curl -i "$API/rooms?type=LAB&minCapacity=20"
 curl -i "$API/rooms/1"
 curl -i "$API/rooms/1/bookings?date=2027-01-15"
-curl -i "$API/rooms/available?date=2027-01-15&start=10&end=12&capacity=5"
-curl -i "$API/rooms/2/status?date=2027-01-15&hour=11"
+curl -i "$API/rooms/available?date=2027-01-15&start=10:30&end=11:45&capacity=5"
+curl -i "$API/rooms/2/status?date=2027-01-15&time=11:40"
 ```
 
-Booked hours of room 1:
+Booked times of room 1:
 
 ```json
-[ { "start": 10, "end": 12 }, { "start": 14, "end": 15 } ]
+[ { "start": "10:00", "end": "12:00" }, { "start": "14:00", "end": "15:00" } ]
 ```
 
-Status of room 2 at 11, when it is booked 10-12 and 12-14:
+Status of room 2 at 11:40, when it is booked 10:00-12:00 and 12:00-14:00:
 
 ```json
-{ "roomId": 2, "code": "K16.102", "date": "2027-01-15", "hour": 11, "state": "BUSY", "until": 14 }
+{ "roomId": 2, "code": "K16.102", "date": "2027-01-15", "time": "11:40", "state": "BUSY", "until": "14:00" }
 ```
 
 | `state` | When | `until` |
 |---|---|---|
-| `FREE` | No booking covers the hour | Start of the next booking that day, or 21 |
-| `BUSY` | A booking covers the hour | End of the run of back-to-back bookings |
-| `CLOSED` | Before 8, or from 21 | `null` |
+| `FREE` | No booking covers the time | Start of the next booking that day, or `21:00` |
+| `BUSY` | A booking covers the time | End of the run of back-to-back bookings |
+| `CLOSED` | Before 08:00, or from 21:00 | `null` |
 
 Errors are JSON too: 400 for a bad parameter, 404 for an unknown room, 500 for a server error.
 
 ```json
 { "status": 404, "error": "Room not found" }
 ```
+
+## Room screen and CORS
+
+`room-screen/` is a static page, for example for a screen next to the door. It is not part of the WAR: it runs on its own origin and only reads the public API. It shows the state of the room now and the bookings of the day, and asks again every 30 seconds.
+
+Start the application (see [How to start](#how-to-start)), then in a second terminal:
+
+```bash
+cd room-screen
+python3 -m http.server 9000
+```
+
+Open <http://localhost:9000/?roomId=1>. The API address is the constant `API` at the top of `screen.js`; change it if the port or the context path differ.
+
+A browser lets a page read an answer from another origin only if the server allows it (CORS). `CorsFilter` adds `Access-Control-Allow-Origin` to a `GET` answer of the API when the request's `Origin` is in the `allowedOrigins` list of `context.xml` (comma-separated; without the entry no origin is allowed). The example file has `http://localhost:9000`:
+
+```xml
+<Environment name="allowedOrigins" type="java.lang.String" value="http://localhost:9000"/>
+```
+
+`localhost` and `127.0.0.1` count as different origins. CORS does not restrict `curl` or other servers; the API is public anyway.
 
 ## Security
 
@@ -508,6 +599,8 @@ Set `password` in the copy. `context.xml` defines the pool that Java looks up as
 | `maxIdle` | 5 | Idle connections kept for reuse |
 | `maxWaitMillis` | 10000 | Wait for a free connection, then fail |
 
+It also holds `allowedOrigins` (see [Room screen and CORS](#room-screen-and-cors)). If you copied the file before this entry existed, add it from the example.
+
 This file holds the password in plain text, so it is ignored by git. Only `context.xml.example`, with an empty password, is committed.
 
 MySQL reads the database name, user and passwords in `.env` only when its data volume is first created. To change them later (the port does not need this), run `docker compose down -v` (**this deletes all data**), start again and reload the schema.
@@ -556,7 +649,7 @@ docker compose up -d --wait
 
 **2. Load the schema and test data** (first time, or to reset)
 
-This drops and recreates the three tables.
+This drops and recreates the three tables. A database loaded with an older `schema.sql` (whole-hour columns `start_hour`, `end_hour`) must be loaded again.
 
 ```bash
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < schema.sql
@@ -610,19 +703,25 @@ All have the password `password123`.
 | Register a new user, then log in | Works; the account is a USER |
 | As `maria`, open `/roombooking/admin/rooms` | 403 |
 | On Rooms, filter by type and minimum capacity | Only matching rooms are listed |
-| On New booking, choose a room and date | Booked hours appear without a reload, as text and as coloured cells in an 8-21 strip |
+| On New booking, choose a room and date | Booked times appear without a reload, as text and as coloured quarter-hour cells in an 8-21 strip |
 | Book a free room for a future date | "Booking saved." on My bookings |
-| Book the same room, date and hours again | "The room is already booked during these hours" |
+| Book the same room, date and times again | "The room is already booked during these hours on ..." |
+| Book 10:30-11:45, then 11:45-12:15 in the same room | Both are saved: back-to-back is allowed |
+| Book with a time such as 10:10 | Refused: steps of 15 minutes |
+| Book for 4 weeks a free room | "4 bookings saved.", one for each week |
+| Book for 4 weeks when only the second week is taken | Nothing is saved; the message names the taken date |
+| Open the room screen with `?roomId=1` | Current state and today's bookings |
+| Stop Tomcat while the room screen is open | "Cannot reach the server", then it recovers after a restart |
 | Book more people than the room holds | "The room holds N people" |
 | On My bookings, cancel an upcoming booking | Status becomes `CANCELLED`, the hours are free again |
 | As `admin`, add a room with an existing code | "Code already exists" |
 | As `admin`, delete room `K16.101` | Refused: it has upcoming bookings |
 | As `admin`, filter and cancel a booking | Status becomes `CANCELLED` |
-| On Find free room, search a date, hours and people | Only free rooms that are big enough are listed |
-| On Week calendar, choose room `K16.101` and date 2027-01-15 | Booked hours are coloured |
+| On Find free room, search a date, times and people | Only free rooms that are big enough are listed |
+| On Week calendar, choose room `K16.101` and date 2027-01-15 | Booked quarter hours are coloured |
 | On Change password, give a wrong current password | "Wrong password" |
 | On Change password, type two different new passwords | "Passwords do not match" |
-| On Find free room, choose an end hour before the start hour | An error message, no table |
+| On Find free room, choose an end time before the start time | An error message, no table |
 
 The test data has fixed bookings on 2027-01-15, and two that are 7 days after the day `schema.sql` was loaded.
 
