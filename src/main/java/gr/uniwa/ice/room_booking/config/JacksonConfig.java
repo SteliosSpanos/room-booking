@@ -6,7 +6,8 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.ws.rs.ext.ContextResolver;
 import jakarta.ws.rs.ext.Provider;
 
-// Teaches Jackson to write LocalDate as "2027-01-15"
+// Jackson uses it when it needs an ObjectMapper
+// Jackson does not handle LocalDate by default, so with this provider, dates come out as ISO strings
 @Provider
 public class JacksonConfig implements ContextResolver<ObjectMapper> {
     private final ObjectMapper mapper = new ObjectMapper()
