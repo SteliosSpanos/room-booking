@@ -2,6 +2,7 @@ package gr.uniwa.ice.room_booking.controller;
 
 import gr.uniwa.ice.room_booking.model.Room;
 import gr.uniwa.ice.room_booking.model.RoomType;
+import gr.uniwa.ice.room_booking.repository.BookingRepository;
 import gr.uniwa.ice.room_booking.repository.RoomRepository;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -24,6 +25,7 @@ public class AdminRoomController extends HttpServlet {
     private static final String LIST_VIEW = "/WEB-INF/views/admin-rooms.jsp";
     private static final String FORM_VIEW = "/WEB-INF/views/admin-room-form.jsp";
     private final RoomRepository rooms = new RoomRepository();
+    private final BookingRepository bookings = new BookingRepository();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -70,7 +72,7 @@ public class AdminRoomController extends HttpServlet {
         Integer capacity = parseInt(param(req, "capacity"));
 
         Map<String, String> errors = validate(code, name, type, capacity);
-        if (errors.isEmpty() && id != null && isBelowBookedPeople(id, capacity)) {
+        if (errors.isEmpty() && id != null && isCapacityTooLowForBookings(id, capacity)) {
             errors.put("capacity", "An upcoming booking has more people than this");
         }
 
@@ -138,14 +140,14 @@ public class AdminRoomController extends HttpServlet {
 
     // True if the edit lowers the capacity below the people of a booking that has not ended
     // Other edits are allowed even if a booking is already over the capacity
-    private boolean isBelowBookedPeople(int id, int newCapacity) throws SQLException {
+    private boolean isCapacityTooLowForBookings(int id, int newCapacity) throws SQLException {
         Optional<Room> current = rooms.findById(id);
         if (current.isEmpty() || newCapacity >= current.get().getCapacity()) {
             return false;
         }
         LocalDateTime now = LocalDateTime.now();
-        return rooms.hasBookingOver(id, newCapacity, now.toLocalDate(), now.toLocalTime().truncatedTo(ChronoUnit.MINUTES));
-     }
+        return bookings.hasActiveBookingWithMorePeople(id, newCapacity, now.toLocalDate(), now.toLocalTime().truncatedTo(ChronoUnit.MINUTES));
+    }
 
     private static Map<String, String> validate(String code, String name, RoomType type, Integer capacity) {
         Map<String, String> errors = new HashMap<>();

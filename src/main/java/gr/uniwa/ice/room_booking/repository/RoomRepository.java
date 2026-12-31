@@ -96,25 +96,6 @@ public class RoomRepository {
         }
     }
 
-    // True if an upcoming or running booking of the room has more people than the given capacity
-    public boolean hasBookingOver(int id, int capacity, LocalDate today, LocalTime now) throws SQLException {
-        String sql = """
-                SELECT 1 FROM bookings
-                WHERE room_id = ? AND status = 'ACTIVE' AND people > ?
-                AND (booking_date > ? OR (booking_date = ? AND end_time > ?))""";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement statement = conn.prepareStatement(sql)) {
-            statement.setInt(1, id);
-            statement.setInt(2, capacity);
-            statement.setObject(3, today, Types.DATE);
-            statement.setObject(4, today, Types.DATE);
-            statement.setObject(5, now);
-            try (ResultSet rs = statement.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
     // Deletes the room only if it has no upcoming active booking
     public boolean delete(int id, LocalDate today, LocalTime now) throws SQLException {
         String sql = """

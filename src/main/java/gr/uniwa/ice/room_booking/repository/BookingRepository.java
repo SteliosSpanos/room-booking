@@ -126,6 +126,25 @@ public class BookingRepository {
         }
     }
 
+    // True if an upcoming or running booking of the room has more than this many people
+    public boolean hasActiveBookingWithMorePeople(int roomId, int people, LocalDate today, LocalTime now) throws SQLException {
+        String sql = """
+                SELECT 1 FROM bookings
+                WHERE room_id = ? AND status = 'ACTIVE' AND people > ?
+                AND (booking_date > ? OR (booking_date = ? AND end_time > ?))""";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, roomId);
+            statement.setInt(2, people);
+            statement.setObject(3, today, Types.DATE);
+            statement.setObject(4, today, Types.DATE);
+            statement.setObject(5, now);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     // Cancels a booking that has not ended yet, only if it belongs to this user
     public boolean cancel(int bookingId, int userId, LocalDate today, LocalTime now) throws SQLException {
         String sql = """

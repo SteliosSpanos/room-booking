@@ -147,7 +147,7 @@ The assignment asks to keep the row. Only `ACTIVE` bookings occupy a room.
 Yes. It stays under upcoming until it ends, and cancelling it frees the room. The assignment only says that upcoming bookings can be cancelled, so this is our reading of it. The whole booking is then marked `CANCELLED`, including the time already used.
 
 **Can an admin lower the capacity of a booked room?**
-Not below the number of people in an active booking that has not ended. `AdminRoomController` checks this with `RoomRepository.hasBookingOver` and shows an error on the capacity field.
+Not below the number of people in an active booking that has not ended. `AdminRoomController` checks this with `BookingRepository.hasActiveBookingWithMorePeople` and shows an error on the capacity field.
 
 ## REST API and JavaScript
 
