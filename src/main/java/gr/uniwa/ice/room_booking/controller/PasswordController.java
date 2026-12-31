@@ -58,7 +58,7 @@ public class PasswordController extends HttpServlet {
 
         req.changeSessionId();
         req.getSession().setAttribute("flash", "Password changed.");
-        resp.sendRedirect(req.getContextPath() + "/password");
+        resp.sendRedirect(req.getContextPath() + "/");
     }
 
     private static String raw(HttpServletRequest req, String name) {
