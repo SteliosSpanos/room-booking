@@ -139,7 +139,7 @@ All Java code is under `src/main/java/gr/uniwa/ice/room_booking/`.
 | `src/main/webapp/WEB-INF/views` | JSP pages and `header.jspf` | Display only; not reachable by URL |
 | `src/main/webapp/js/booking.js` | | Shows the booked times with `fetch` |
 | `src/main/webapp/js/search.js` | | Calls `/api/rooms/available` with `fetch` |
-| `src/main/webapp/css/style.css` | | Styling |
+| `src/main/webapp/css/style.css` | | Dark theme; on narrow screens wide tables scroll sideways |
 | `src/main/webapp/META-INF/context.xml` | | Database connection pool |
 | `src/main/webapp/WEB-INF/web.xml` | | Filters, session cookie, error pages, UTF-8 |
 | `room-screen/` | | Static room screen, not part of the WAR |
@@ -475,6 +475,7 @@ flowchart TD
 - `BookingRepository.create` locks the room row (`SELECT ... FOR UPDATE`) inside a transaction, so two requests cannot book the same hours at once.
 - Cancelling changes the status to `CANCELLED`; the row is kept and no longer occupies the room.
 - A booking can be cancelled until it ends, also while it is running. Until then it is listed under upcoming.
+- Upcoming bookings are listed soonest first, past bookings newest first.
 - An admin cannot lower a room's capacity below the people of an active booking that has not ended.
 
 ## REST API
@@ -577,7 +578,7 @@ The public paths are `/`, `/index.jsp`, `/login`, `/register`, `/css/*`, `/js/*`
 - A wrong username and a wrong password give the same message, in about the same time.
 - Every change uses POST. User text is printed with `<c:out>` (XSS). SQL uses only `PreparedStatement` parameters (SQL injection).
 - Every POST must carry the CSRF token of the session (`CsrfFilter`), otherwise the answer is 403. `SameSite=Lax` is a second protection. A new token is made at login.
-- A password change asks for the current password. The new one is typed twice and must be at least 8 characters and at most 72 bytes (the bcrypt limit). The session ID changes afterwards. Other sessions of the same user stay logged in.
+- A password change asks for the current password. The new one is typed twice and must be at least 8 characters and at most 72 bytes (the bcrypt limit). The session ID changes afterwards and the home page shows "Password changed.". Other sessions of the same user stay logged in.
 
 ### Code conventions
 
@@ -736,6 +737,8 @@ All have the password `password123`.
 | On Week calendar, choose room `K16.101` and date 2027-01-15 | Booked quarter hours are coloured |
 | On Change password, give a wrong current password | "Wrong password" |
 | On Change password, type two different new passwords | "Passwords do not match" |
+| As a newly registered user, change the password | Home page with "Password changed."; the new password works at the next login |
+| On My bookings, look at two or more past bookings | The newest is first |
 | On Find free room, choose an end time before the start time | An error message, no table |
 
 The test data has fixed bookings on 2027-01-15, and two that are 7 days after the day `schema.sql` was loaded.

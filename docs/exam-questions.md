@@ -149,6 +149,15 @@ Yes. It stays under upcoming until it ends, and cancelling it frees the room. Th
 **Can an admin lower the capacity of a booked room?**
 Not below the number of people in an active booking that has not ended. `AdminRoomController` checks this with `BookingRepository.hasActiveBookingWithMorePeople` and shows an error on the capacity field.
 
+**How are "My bookings" split and ordered?**
+`findByUser` returns them oldest first. `MyBookingsController` adds a booking that has not ended to the end of `upcoming`, so the soonest is first. It adds an ended one with `past.add(0, b)`, at the front, so the newest is first.
+
+**What does `add(0, b)` cost on an `ArrayList`?**
+Every element already in the list moves one place, so building a long list this way is O(n²). For one user's bookings that does not matter. `past.reversed()` (Java 21) after the loop would be the alternative.
+
+**Where does the user go after changing the password?**
+A redirect to `/`. `index.jsp` includes `header.jspf`, which shows the `flash` message "Password changed.".
+
 ## REST API and JavaScript
 
 **How is Jersey turned on?**
@@ -214,3 +223,5 @@ Try each one before the exam, then undo it.
 | Show the room name in "My bookings" | All three `SELECT`s that use `map` in `BookingRepository`, `map` itself, `Booking`, `my-bookings.jsp` |
 | Add a new public API endpoint | A new method in `RoomResource`; no filter change is needed |
 | Change the session timeout | `session-timeout` in `web.xml` |
+| Show past bookings oldest first | `past.add(b)` in `MyBookingsController` |
+| Change the colours | The variables in `:root` in `style.css`; some shades are written directly in the rules |
