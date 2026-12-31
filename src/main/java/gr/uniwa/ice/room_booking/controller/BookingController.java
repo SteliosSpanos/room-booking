@@ -1,11 +1,9 @@
 package gr.uniwa.ice.room_booking.controller;
 
-import gr.uniwa.ice.room_booking.model.Booking;
 import gr.uniwa.ice.room_booking.model.Room;
 import gr.uniwa.ice.room_booking.model.User;
 import gr.uniwa.ice.room_booking.repository.RoomRepository;
 import gr.uniwa.ice.room_booking.repository.BookingRepository;
-import jakarta.annotation.Nullable;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -24,7 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-// GET shows the form, POST cheks and saves the booking
+// GET shows the form, POST checks and saves the booking
 @WebServlet("/bookings/new")
 public class BookingController extends HttpServlet {
     private static final String VIEW = "/WEB-INF/views/booking-form.jsp";
