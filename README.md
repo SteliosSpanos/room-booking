@@ -1,6 +1,6 @@
 # Room booking
 
-A university room booking web application (labs, classrooms and study rooms), written for the Network Programming assignment.
+A university room booking web application (labs, classrooms and study rooms).
 
 **Stack:** Java 21, Servlets, JSP with JSTL, JDBC, Jersey with Jackson, MySQL 8.4, Apache Tomcat 10.1, Maven.
 
@@ -23,6 +23,7 @@ The diagrams are written in [Mermaid](https://mermaid.js.org/). GitHub draws the
 - [What Tomcat includes, and what it does not](#what-tomcat-includes-and-what-it-does-not)
 - [How to start](#how-to-start)
 - [How to test](#how-to-test)
+- [Assignment coverage](#assignment-coverage)
 
 ## Features
 
@@ -126,7 +127,7 @@ All Java code is under `src/main/java/gr/uniwa/ice/room_booking/`.
 
 | Package or folder | Contents | Job |
 |---|---|---|
-| `model` | `User`, `Room`, `Booking`, enums `Role`, `RoomType`, `BookingStatus` | Plain data objects |
+| `model` | `User`, `Room`, `Booking`, enums `Role`, `RoomType`, `BookingStatus`, `RoomState` | Plain data objects |
 | `repository` | `UserRepository`, `RoomRepository`, `BookingRepository`, `DatabaseConnection` | All the SQL |
 | `controller` | `Register`, `Login`, `Logout`, `Room`, `Booking`, `MyBookings`, `AdminRoom`, `AdminBooking`, `Search`, `Calendar`, `Password` | Read the request, validate, call a repository, forward or redirect |
 | `filter` | `AuthenticationFilter`, `CsrfFilter`, `AdminFilter`, `CorsFilter` | Access control and CSRF check before any controller runs; CORS headers on API answers |
@@ -144,7 +145,7 @@ All Java code is under `src/main/java/gr/uniwa/ice/room_booking/`.
 | `room-screen/` | | Static room screen, not part of the WAR |
 | `schema.sql` | | Tables and test data |
 | `docker-compose.yaml` | | The MySQL server |
-| `docs/` | | Assignment and course notes |
+| `docs/` | | Assignment, course notes and exam questions |
 
 ### URLs
 
@@ -309,6 +310,12 @@ classDiagram
         ACTIVE
         CANCELLED
     }
+    class RoomState {
+        <<enumeration>>
+        FREE
+        BUSY
+        CLOSED
+    }
 
     User "1" <-- "0..*" Booking : userId
     Room "1" <-- "0..*" Booking : roomId
@@ -316,6 +323,8 @@ classDiagram
     Room --> RoomType
     Booking --> BookingStatus
 ```
+
+`RoomState` is not stored: `RoomResource` works it out for the status answer.
 
 `roomCode` and `username` are not columns of `bookings`. A `JOIN` fills them, for display only.
 
@@ -431,7 +440,7 @@ sequenceDiagram
     B->>C: POST /bookings with the booking id
     C->>C: take the user id from the session
     C->>BR: cancel(id, userId, today, now)
-    BR->>DB: UPDATE only if own, active and not started
+    BR->>DB: UPDATE only if own, active and not ended
     DB-->>BR: 1 row or 0 rows
     BR-->>C: true or false
     C-->>B: 302 to /bookings with a message
@@ -465,6 +474,8 @@ flowchart TD
 - Two bookings overlap when `startA < endB` and `startB < endA`, so 10:00-12:00 and 12:00-14:00 do not overlap.
 - `BookingRepository.create` locks the room row (`SELECT ... FOR UPDATE`) inside a transaction, so two requests cannot book the same hours at once.
 - Cancelling changes the status to `CANCELLED`; the row is kept and no longer occupies the room.
+- A booking can be cancelled until it ends, also while it is running. Until then it is listed under upcoming.
+- An admin cannot lower a room's capacity below the people of an active booking that has not ended.
 
 ## REST API
 
@@ -510,7 +521,9 @@ Status of room 2 at 11:40, when it is booked 10:00-12:00 and 12:00-14:00:
 | `BUSY` | A booking covers the time | End of the run of back-to-back bookings |
 | `CLOSED` | Before 08:00, or from 21:00 | `null` |
 
-Errors are JSON too: 400 for a bad parameter, 404 for an unknown room, 500 for a server error.
+Errors are JSON too: 400 for a bad parameter, 404 for an unknown room or address, 405 for `POST`, `PUT` or `DELETE`, 500 for a server error.
+
+Times in parameters need the form `HH:mm`: `start=10:00`, not `start=10`. Because bookings have minutes, `/status` takes `time=11:00` in place of the assignment's `hour=11`.
 
 ```json
 { "status": 404, "error": "Room not found" }
@@ -556,7 +569,7 @@ flowchart TD
     E -- no --> F
 ```
 
-The public paths are `/`, `/index.jsp`, `/login`, `/register`, `/css/*`, `/api` and `/api/*`.
+The public paths are `/`, `/index.jsp`, `/login`, `/register`, `/css/*`, `/js/*` and `/api/*`.
 
 - Passwords are stored only as salted bcrypt hashes (cost 12).
 - After login the user returns to the page they asked for. The return address is checked, to prevent an open redirect.
@@ -640,6 +653,8 @@ MySQL reads the database name, user and passwords in `.env` only when its data v
 ## How to start
 
 **Requirements:** JDK 21 or newer, Maven, Docker with Compose, Apache Tomcat 10.1. Run the commands from the project folder.
+
+**First time only:** create `.env` and `context.xml` and copy the MySQL driver into Tomcat's `lib/` (see [Configuration](#configuration)). Without `context.xml` the application cannot reach the database.
 
 **1. Start the database**
 
@@ -756,3 +771,24 @@ Delete `cookies.txt` afterwards.
 | `Address already in use` | Another Tomcat is using port 8080 |
 
 Application errors are logged in `$CATALINA_HOME/logs/`, in `localhost.<date>.log`.
+
+## Assignment coverage
+
+Checked against the assignment on 2026-12-31 by building the WAR, running it on Tomcat 10.1 with a fresh database, and testing the pages, the API and the `fetch` scripts.
+
+| Requirement | State | Notes |
+|---|---|---|
+| A1 Register, login, logout, menu | Full | |
+| A2 Room list and filters | Full | |
+| A3 New booking form and booked times | Full | Uses the optional hours with minutes |
+| A4 Booking checks | Full | |
+| A5 My bookings | Full | |
+| A6 Administration | Full | |
+| A7 REST API | Full | Time parameters are `HH:mm` |
+| T1 MVC | Full | |
+| T2 JDBC | Full | |
+| T3 Security | Full | |
+| T4 Forms | Full | |
+| T5 Build and deployment | Full | No exceptions logged while the database was up |
+
+Bonus extensions: hours with minutes, week calendar, CSRF token, free-room search page, room screen with CORS, weekly booking, password change.
