@@ -10,6 +10,7 @@ CREATE TABLE users (
     username VARCHAR(50) NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
     role VARCHAR(10) NOT NULL DEFAULT 'USER',
+    password_version INT NOT NULL DEFAULT 0,
     CONSTRAINT chk_users_role CHECK (role IN ('USER', 'ADMIN'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

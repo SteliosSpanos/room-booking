@@ -12,7 +12,7 @@ import java.util.Optional;
 
 public class UserRepository {
     public Optional<User> findByUsername(String username) throws SQLException {
-        String sql = "SELECT id, username, password_hash, role FROM users WHERE username = ?";
+        String sql = "SELECT id, username, password_hash, role, password_version FROM users WHERE username = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setString(1, username);
@@ -40,12 +40,27 @@ public class UserRepository {
         }
     }
 
-    public boolean updatePassword(int userId, String passwordHash) throws SQLException {
-        String sql = "UPDATE users SET password_hash = ? WHERE id = ?";
+    public Optional<Integer> findPasswordVersion(int userId) throws SQLException {
+        String sql = "SELECT password_version FROM users WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setInt(1, userId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getInt("password_version")) : Optional.empty();
+            }
+        }
+    }
+
+    // Changes the row only if the version is still the one the session has
+    public boolean updatePassword(int userId, String passwordHash, int passwordVersion) throws SQLException {
+        String sql = """
+                UPDATE users SET password_hash = ?, password_version = password_version + 1
+                WHERE id = ? AND password_version = ?""";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setString(1, passwordHash);
             statement.setInt(2, userId);
+            statement.setInt(3, passwordVersion);
             return statement.executeUpdate() == 1;
         }
     }
@@ -55,6 +70,7 @@ public class UserRepository {
                 rs.getInt("id"),
                 rs.getString("username"),
                 rs.getString("password_hash"),
-                Role.valueOf(rs.getString("role")));
+                Role.valueOf(rs.getString("role")),
+                rs.getInt("password_version"));
     }
 }

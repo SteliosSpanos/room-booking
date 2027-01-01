@@ -56,7 +56,7 @@ public class LoginController extends HttpServlet {
         session.removeAttribute("csrfToken");
         User user = found.get();
         // The session does not need the password hash
-        session.setAttribute("user", new User(user.getId(), user.getUsername(), null, user.getRole()));
+        session.setAttribute("user", new User(user.getId(), user.getUsername(), null, user.getRole(), user.getPasswordVersion()));
 
         String returnTo = sanitizeReturnTo((String) session.getAttribute("returnTo"), req.getContextPath());
         session.removeAttribute("returnTo");

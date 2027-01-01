@@ -43,7 +43,7 @@ public class PasswordController extends HttpServlet {
             }
 
             // false: no row changed, for example the account was deleted in the meantime
-            if (errors.isEmpty() && !users.updatePassword(user.getId(), PasswordHasher.hash(password))) {
+            if (errors.isEmpty() && !users.updatePassword(user.getId(), PasswordHasher.hash(password), user.getPasswordVersion())) {
                 errors.put("current", "The password was not changed");
             }
         } catch (SQLException e) {
@@ -57,6 +57,9 @@ public class PasswordController extends HttpServlet {
         }
 
         req.changeSessionId();
+        // This session gets the new version, so only the other sessions are logged out
+        req.getSession().setAttribute("user", new User(user.getId(), user.getUsername(), null, user.getRole(),
+                user.getPasswordVersion() + 1));
         req.getSession().setAttribute("flash", "Password changed.");
         resp.sendRedirect(req.getContextPath() + "/");
     }

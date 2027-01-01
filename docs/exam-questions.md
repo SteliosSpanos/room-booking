@@ -91,6 +91,15 @@ The session does not need it. It is read again from the database for a password 
 **Why is `User` `Serializable`?**
 Tomcat may save sessions to disk, for example at a restart.
 
+**Why are the other sessions logged out after a password change, and how?**
+Someone who already logged in with the old password must not stay in. `users.password_version` goes up with every change and each session keeps the number it had at login. `AuthenticationFilter` compares them and calls `session.invalidate()` if they differ. The session that made the change gets the new number.
+
+**Why a number in the database and not a list of sessions in memory?**
+It survives a restart, works with more than one server, and needs no bookkeeping. The price is one small `SELECT` for each page request of a logged-in user. `/api`, `/css` and `/js` are skipped.
+
+**Why does `updatePassword` have `AND password_version = ?`?**
+If two sessions change the password at the same time, only the first changes the row.
+
 **What is `returnTo` and why is it checked?**
 It remembers the page you asked for before login. The check accepts only addresses inside this application, which prevents an open redirect.
 

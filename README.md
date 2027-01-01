@@ -240,6 +240,7 @@ erDiagram
         VARCHAR username UK
         VARCHAR password_hash
         VARCHAR role "USER or ADMIN"
+        INT password_version "goes up at every password change"
     }
     rooms {
         INT id PK
@@ -272,6 +273,7 @@ classDiagram
         String username
         String passwordHash
         Role role
+        int passwordVersion
         isAdmin() boolean
     }
     class Room {
@@ -570,6 +572,8 @@ flowchart TD
     E -- no --> F
 ```
 
+Before this, on every path except `/api`, `/css` and `/js`, `AuthenticationFilter` ends a session whose password version is older than the one in the database, or whose account is gone.
+
 The public paths are `/`, `/index.jsp`, `/login`, `/register`, `/css/*`, `/js/*` and `/api/*`.
 
 - Passwords are stored only as salted bcrypt hashes (cost 12).
@@ -578,7 +582,7 @@ The public paths are `/`, `/index.jsp`, `/login`, `/register`, `/css/*`, `/js/*`
 - A wrong username and a wrong password give the same message, in about the same time.
 - Every change uses POST. User text is printed with `<c:out>` (XSS). SQL uses only `PreparedStatement` parameters (SQL injection).
 - Every POST must carry the CSRF token of the session (`CsrfFilter`), otherwise the answer is 403. `SameSite=Lax` is a second protection. A new token is made at login.
-- A password change asks for the current password. The new one is typed twice and must be at least 8 characters and at most 72 bytes (the bcrypt limit). The session ID changes afterwards and the home page shows "Password changed.". Other sessions of the same user stay logged in.
+- A password change asks for the current password. The new one is typed twice and must be at least 8 characters and at most 72 bytes (the bcrypt limit). The session ID changes afterwards and the home page shows "Password changed.". Other sessions of the same user are logged out at their next page request: `users.password_version` goes up at every change, and `AuthenticationFilter` compares it with the number stored in the session.
 
 ### Code conventions
 
@@ -665,7 +669,7 @@ docker compose up -d --wait
 
 **2. Load the schema and test data** (first time, or to reset)
 
-This drops and recreates the three tables. A database loaded with an older `schema.sql` (whole-hour columns `start_hour`, `end_hour`) must be loaded again.
+This drops and recreates the three tables. To keep the data of a database that has no `password_version` column yet, add only the column instead: `ALTER TABLE users ADD COLUMN password_version INT NOT NULL DEFAULT 0;`. A database loaded with an older `schema.sql` (whole-hour columns `start_hour`, `end_hour`) must be loaded again.
 
 ```bash
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"' < schema.sql
@@ -738,6 +742,7 @@ All have the password `password123`.
 | On Change password, give a wrong current password | "Wrong password" |
 | On Change password, type two different new passwords | "Passwords do not match" |
 | As a newly registered user, change the password | Home page with "Password changed."; the new password works at the next login |
+| Log in as the same user in two browsers, change the password in one, then open a page in the other | The other browser goes to the login page; the first stays logged in |
 | On My bookings, look at two or more past bookings | The newest is first |
 | On Find free room, choose an end time before the start time | An error message, no table |
 

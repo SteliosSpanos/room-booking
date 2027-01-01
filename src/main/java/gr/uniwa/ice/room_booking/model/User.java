@@ -12,12 +12,15 @@ public class User implements Serializable {
     private final String username;
     private final String passwordHash;
     private final Role role;
+    // Goes up at every password change and a session with an older number is logged out
+    private final int passwordVersion;
 
-    public User(int id, String username, String passwordHash, Role role) {
+    public User(int id, String username, String passwordHash, Role role, int passwordVersion) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.passwordVersion = passwordVersion;
     }
 
     public int getId() {
@@ -34,6 +37,10 @@ public class User implements Serializable {
 
     public Role getRole() {
         return role;
+    }
+
+    public int getPasswordVersion() {
+        return passwordVersion;
     }
 
     public boolean isAdmin() {
